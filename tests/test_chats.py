@@ -43,3 +43,18 @@ def test_internship_fields_require_personal_evidence():
     assert extracted_fields(facts, text)[0] == {"student_status": True, "days_per_week": 5, "office_proficiency": True}
     facts[-1]["quote"] = "我是本科在读"
     assert "office_proficiency" not in extracted_fields(facts, text)[0]
+
+
+def test_self_confirmed_lists_and_locations_keep_their_meaning():
+    """每条明确自评保留，接受的城市和一般兴趣不会变成硬限制和方向。"""
+    from app.assistant.intent import extracted_fields
+    text = "我接受北京或上海的金融实习。我对债券持续保持兴趣。我确认以下条款。「具备团队合作能力」、「做事认真」。"
+    facts = [
+        {"field": "required_cities", "value_json": '["北京","上海"]', "quote": "接受北京或上海的金融实习"},
+        {"field": "direction", "value_json": '"债券"', "quote": "我对债券持续保持兴趣"},
+        {"field": "self_assessments", "value_json": '{"做事认真": true}', "quote": "做事认真"},
+    ]
+    fields, extracts = extracted_fields(facts, text)
+    assert "required_cities" not in fields and "direction" not in fields
+    assert fields["preferred_cities"] == ["北京", "上海"]
+    assert fields["self_assessments"] == {"具备团队合作能力": True, "做事认真": True}
