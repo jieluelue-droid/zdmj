@@ -127,9 +127,11 @@ def _manifest_job(page, fetch):
             **(original["raw_record"] or {}),
             "_reviewed_status_quotes": {"open": opened, "closed": closed, "upcoming": upcoming},
         }
-        job.update(application_status=status, status_checked_at=checked_at,
-                   status_source_key=original["source_key"],
-                   status_quote=None if status == "unknown" else opened or closed or upcoming)
+    if status == "unknown":
+        job.pop("apply_url", None)
+    job.update(application_status=status, status_checked_at=checked_at,
+               status_source_key=original["source_key"],
+               status_quote=None if status == "unknown" else opened or closed or upcoming)
     if reviewed_at := page.get("requirements_reviewed_at"):
         if _timestamp(reviewed_at) < _timestamp(original["fetched_at"]):
             raise ValueError("资格审阅时间早于公告采集时间")

@@ -96,3 +96,24 @@ def test_refresh_changed_announcement_requires_rechecking(db, monkeypatch):
     assert job["application_status"] == "unknown"
     assert job["requirements_reviewed_at"] is None
     assert all(rule["retired_at"] is not None for rule in job["requirements"])
+
+
+def test_new_announcement_snapshot_cannot_reuse_superseded_open_quote(db):
+    """更新原公告而失去开放原句时，保留历史并停用旧的报名结论。"""
+    from app.jobs.collect import collect_pages
+    from app.jobs.store import export_snapshot
+
+    previous = fixture_manifest()
+    collect_pages(db, [previous], fetch_fixture)
+    revised = {
+        **previous, "fetched_at": "2026-12-02T10:00:00+08:00",
+        "source_fetched_at": "2026-12-02T10:01:00+08:00",
+        "source_text": "财务综合岗（测试夹具）\n招聘信息正在更新",
+        "open_quote": None, "duties": [], "requirements": [], "requirements_reviewed_at": None,
+    }
+    collect_pages(db, [revised], fetch_fixture)
+    collect_pages(db, [previous], fetch_fixture)
+    job, = export_snapshot(db)["jobs"]
+    assert job["application_status"] == "unknown"
+    assert job["apply_url"] is None
+    assert any("报名已开放" in source["raw_text"] for source in job["sources"])
