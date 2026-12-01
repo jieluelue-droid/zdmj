@@ -217,25 +217,35 @@ def _cicc_listing_open(known):
         return None
     title = archived.partition("\n")[0]
     duties, _, requirements = archived.partition("工作职责：")[2].partition("任职资格：")
-    requirements = requirements.rsplit("立即申请", 1)[0]
-    original_locations = archived.partition("工作地点：")[2].partition("\n")[0]
-    if not all(_same_cicc_ad(item, title, duties, requirements, original_locations) for item in (detail, match)):
+    requirements, _, footer = requirements.rstrip().rpartition("\n")
+    if " ".join(footer.split()) not in {"立即申请", "立即申请 返回列表 收藏"}:
         return None
+    original_locations = archived.partition("工作地点：")[2].partition("\n")[0]
+    if not all(_same_cicc_ad(item, title, original_locations) for item in (detail, match)):
+        return None
+    for field, archived_text in (("Duty", duties), ("Require", requirements)):
+        expected = " ".join(archived_text.split())
+        if not expected or not _same_cicc_text(detail.get(field), expected):
+            return None
+        if field in match and not _same_cicc_text(match[field], expected):
+            return None
     return {"detail_api": CICC_DETAIL_API, "listing_api": CICC_LIST_API,
             "detail": detail, "listing_match": match}
 
 
-def _same_cicc_ad(item, title, duties, requirements, original_locations):
-    """逐项比对职位标识、职责、资格和地点，发现实质更新时留待重新审阅。"""
+def _same_cicc_text(text, expected):
+    """用完整官网正文复核原有职责和资格，只归一化排版空白。"""
+    return isinstance(text, str) and " ".join(text.split()) == expected
+
+
+def _same_cicc_ad(item, title, original_locations):
+    """使用公开职位列表与详情共有的字段核对岗位指向和地点。"""
     locations = item.get("LocNames")
     if not isinstance(locations, list) or any(not isinstance(city, str) for city in locations):
         return False
     places = {city.rsplit("·", 1)[-1].strip() for city in locations}
     archived_places = set(re.split(r"[,，、]\s*", original_locations))
-    return (item.get("JobAdName") == title and places == archived_places
-            and isinstance(item.get("Duty"), str) and " ".join(item["Duty"].split()) == " ".join(duties.split())
-            and isinstance(item.get("Require"), str)
-            and " ".join(item["Require"].split()) == " ".join(requirements.split()))
+    return item.get("JobAdName") == title and places == archived_places
 
 
 def _renew_cicc_status(db, job_id, source, latest_evidence, observed_at):

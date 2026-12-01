@@ -121,8 +121,15 @@ def test_new_announcement_snapshot_cannot_reuse_superseded_open_quote(db):
     assert any("报名已开放" in source["raw_text"] for source in job["sources"])
 
 
-@pytest.mark.parametrize(("listing_status", "expected"), [(1, "eligible"), (2, "verify_source")])
-def test_cicc_refresh_requires_same_current_job_on_publisher_sources(db, monkeypatch, listing_status, expected):
+@pytest.mark.parametrize(("footer", "listing_status", "compact_listing", "changed_duty", "expected"), [
+    ("立即申请 返回列表 收藏", 1, False, False, "eligible"),
+    ("立即申请", 1, True, False, "eligible"),
+    ("立即申请", 2, True, False, "verify_source"),
+    ("立即申请", 1, True, True, "verify_source"),
+])
+def test_cicc_refresh_requires_same_current_job_on_publisher_sources(
+    db, monkeypatch, footer, listing_status, compact_listing, changed_duty, expected,
+):
     """复核需有该岗位的原公告与有效列表，已审核条款及旧证据随复核保留。"""
     from app.jobs import collect
     from app.jobs.eligibility import assess_job
@@ -132,7 +139,7 @@ def test_cicc_refresh_requires_same_current_job_on_publisher_sources(db, monkeyp
     row.update(
         title="模拟财务实习生(J10000)", source_url=f"https://cicc.zhiye.com/custom/projectxq?jobAdId={advert_id}",
         source_text="模拟财务实习生(J10000)\n工作地点：北京市\n工作职责：\n负责月末对账\n"
-                    "任职资格：\n本科及以上学历\n立即申请 返回列表 收藏",
+                    f"任职资格：\n本科及以上学历\n{footer}",
         open_quote="立即申请", fetched_at="2026-11-28T15:00:00+08:00",
         source_fetched_at="2026-11-28T16:00:00+08:00",
         requirements_reviewed_at="2026-11-28T17:00:00+08:00")
@@ -142,11 +149,17 @@ def test_cicc_refresh_requires_same_current_job_on_publisher_sources(db, monkeyp
             "Duty": "负责月末对账", "Require": "本科及以上学历", "Status": 1, "EndTimeInt": 0,
             "EndTime": "0001-01-01T00:00:00"}
 
+    listing = {**data, "Status": listing_status, "EndTime": "2222-02-02T00:00:00"}
+    if compact_listing:
+        listing = {key: value for key, value in listing.items() if key not in {"Duty", "Require"}}
+    if changed_duty:
+        data["Duty"] = "仅整理报销材料"
+
     def current_ad(url, **kwargs):
         """模拟与浏览器一致的详情及招聘列表查询响应。"""
         if url.endswith("GetJobAdInfo"):
             return {"Code": 200, "Data": data}
-        return {"Code": 200, "Data": [{**data, "Status": listing_status, "EndTime": "2222-02-02T00:00:00"}]}
+        return {"Code": 200, "Data": [listing]}
 
     monkeypatch.setattr(collect, "_cicc_json", current_ad, raising=False)
     collect.read_sources(db, job_id, refresh=True)
