@@ -1,0 +1,19 @@
+# 只送入运行时必需的文件，避免上传私人配置、项目历史和原始协作记录。
+**
+!pyproject.toml
+!uv.lock
+!app/
+!app/**
+**/__pycache__/
+**/*.pyc
+!web/
+!web/**
+!migrations/
+!migrations/*.sql
+!scripts/
+!scripts/smoke.py
+!data/
+!data/*.json
+!data/*.jsonl
+!delivery/
+!delivery/jobs.json
