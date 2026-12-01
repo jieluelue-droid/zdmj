@@ -74,11 +74,18 @@ def _retrieve(s):
     """取得下一批尚未比较的合格岗位，并记录实际召回顺序。"""
     profile = s["profile"]
     query = " ".join([profile.get("direction", ""), *profile.get("experiences", [])]).strip() or s["question"]
-    vector = s.get("vector") or models_api.embed([query])[0]
     seen = set(s.get("seen", set()))
-    candidates = search.search_page(s["db"], profile, vector, seen, datetime.now(timezone.utc))
+    at_time = datetime.now(timezone.utc)
+    vector = s.get("vector")
+    if search.embeddings_enabled():
+        vector = vector or models_api.embed([query])[0]
+        candidates = search.search_page(s["db"], profile, vector, seen, at_time)
+        method = "vector"
+    else:
+        candidates = search.search_text_page(s["db"], profile, query, seen, at_time)
+        method = "text"
     ids = [job["job_id"] for job in candidates]
-    _tool(s, "search_page", {"seen": sorted(seen), "query": query}, {"job_ids": ids})
+    _tool(s, "search_page", {"seen": sorted(seen), "query": query, "method": method}, {"job_ids": ids})
     return {"candidates": candidates, "seen": seen.union(ids), "vector": vector, "retry_search": False}
 
 

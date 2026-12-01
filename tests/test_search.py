@@ -78,3 +78,21 @@ def test_index_changed_duties_and_retry_after_embed_failure(db, seed_job, monkey
     assert {row["job_id"]: row["duties"][0]["text"] for row in result} == {
         changed: "复核会计凭证", unchanged: "独立完成对账",
     }
+
+
+def test_text_retrieval_ranks_real_duties_and_keeps_eligibility(db, seed_job):
+    """文本查询分页去重，并在排序前排除地点、资格和方向冲突。"""
+    from app.jobs.search import search_text_page
+
+    ordinary = [seed_job(direction="财务核算", duty="整理日常文档") for _ in range(10)]
+    preferred = seed_job(direction="财务审计", duty="独立完成月末对账")
+    seed_job(direction="财务审计", required_year=2026, duty="独立完成月末对账")
+    seed_job(direction="财务审计", city="上海", duty="独立完成月末对账")
+    seed_job(direction="机械", title="机械测试岗")
+    filters = {**PROFILE, "direction": "财务实习", "required_cities": ["北京"]}
+    first = search_text_page(db, filters, "财务 独立完成月末对账", set(), INSTANT)
+    ids = [row["job_id"] for row in first]
+    assert len(ids) == 10 and ids[0] == preferred
+    second = search_text_page(db, filters, "财务 独立完成月末对账", set(ids), INSTANT)
+    assert len(second) == 1
+    assert set(ids) | {second[0]["job_id"]} == {*ordinary, preferred}

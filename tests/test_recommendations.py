@@ -45,3 +45,26 @@ def test_model_failure_reuses_turn(student, monkeypatch):
     assert client.get(base).json()["profile"]["graduate_class"] == 2027
     assert client.post(base + "/messages", json=body).json()["kind"] == "no_match"
     assert len([m for m in client.get(base).json()["messages"] if m["role"] == "user"]) == 1
+
+
+def test_recommends_with_text_search_when_embedding_disabled(student, only_two_jobs, monkeypatch):
+    """向量模型关闭时仍通过文本召回并核验职责证据。"""
+    from app import models_api
+    from tests.model_fixtures import install_models
+
+    install_models(monkeypatch)
+    monkeypatch.delenv("EMBED_MODEL")
+
+    def unexpected_embed(texts):
+        """若文本召回向模型请求向量则测试失败。"""
+        raise AssertionError("文本召回不调用向量服务")
+
+    monkeypatch.setattr(models_api, "embed", unexpected_embed)
+    client, cid = student
+    response = client.post(f"/api/chats/{cid}/messages", json={
+        "request_id": str(uuid4()), "text": "我是2027届会计本科生，只看北京财务岗，独立完成对账",
+    })
+    assert response.status_code == 200
+    cards = response.json()["cards"]
+    assert {card["job_id"] for card in cards} == set(only_two_jobs)
+    assert all(card["matches"][0]["grade"] == "direct" for card in cards)

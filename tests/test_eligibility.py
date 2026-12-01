@@ -67,13 +67,13 @@ def test_pending_jobs_keep_verified_constraints_and_prioritize_source(db, seed_j
     """待核实候选按批去重，只考虑方向匹配且地点未冲突的岗位。"""
     from app.jobs.eligibility import pending_jobs
 
-    ambiguous = seed_job(requirements=[
+    ambiguous = seed_job(direction="财务管理", requirements=[
         {"kind": "major", "operator": "one_of", "operand": ["经济学类"], "evidence_quote": "仅经济学类"},
     ])
-    needs_student = seed_job()
+    needs_student = seed_job(direction="财务审计")
     seed_job(city="上海")
     seed_job(direction="机械", title="机械岗")
-    pending = pending_jobs(db, {"required_cities": ["北京市"], "direction": "财务"}, set(), INSTANT)
+    pending = pending_jobs(db, {"required_cities": ["北京市"], "direction": "财务实习"}, set(), INSTANT)
     assert [(item["job_id"], item["state"]) for item in pending] == [
         (ambiguous, "verify_source"), (needs_student, "ask_student"),
     ]
