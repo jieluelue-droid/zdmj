@@ -9,6 +9,7 @@ from psycopg import sql
 from app.db import get_db
 from app.main import app
 from app.migrate import migrate
+from tests.job_fixtures import seed_job  # noqa: F401
 
 
 @pytest.fixture
