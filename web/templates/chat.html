@@ -1,1 +1,8 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>求职手记</title><h1>求职手记</h1><a href="/history">历史会话</a></html>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>求职手记 · 央国企求职助手</title><link href="/static/app.css" rel="stylesheet"><script src="/static/chat.js" defer></script></head>
+<body><header class="top"><a class="brand" href="/chat"><i aria-hidden="true"></i>求职手记</a><nav><a href="/history">历史会话</a><button id="logout" class="quiet">退出</button></nav></header>
+<main class="workspace" data-history="{{ 'true' if history else 'false' }}"><aside class="sidebar"><h2>我的会话</h2><button id="new-chat" class="outline">＋ 新建会话</button><div id="chat-list"></div></aside>
+<section class="chat-panel"><h1 id="chat-title">岗位推荐</h1><div id="stream" aria-live="polite"></div><section id="draft" hidden></section><p id="notice" role="status"></p>
+<form id="message-form" class="composer"><label for="message">告诉我你的背景和求职意向</label><textarea id="message" rows="3" placeholder="例如：我是 2027 届会计本科生，想找北京的财务岗。" required></textarea><div class="actions"><label for="resume" class="upload">上传 PDF 简历</label><input type="file" id="resume" accept="application/pdf,.pdf"><button class="primary" type="submit">发送</button></div></form></section>
+<aside class="profile"><h2>已确认资料</h2><dl id="profile-fields"></dl></aside></main></body></html>
