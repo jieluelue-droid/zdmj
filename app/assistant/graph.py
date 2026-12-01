@@ -203,6 +203,13 @@ def _compile():
 GRAPH = _compile()
 
 
+def _profile_revision(db, cid):
+    """取会话最近一次实际资料变更的版本，涵盖聊天、更正接口和简历确认。"""
+    return db.execute(
+        "SELECT COALESCE(max(id), 0) FROM profile_changes WHERE chat_id=%s", (cid,)
+    ).fetchone()[0]
+
+
 def run_turn(db, user_id: int, cid: UUID, request_id: UUID, text: str) -> dict:
     """串行化同会话消息，复用已完成请求并原子保存推荐顺序。"""
     owned_chat(db, user_id, cid, lock=True)
@@ -214,6 +221,11 @@ def run_turn(db, user_id: int, cid: UUID, request_id: UUID, text: str) -> dict:
             raise HTTPException(409, "该请求编号已用于另一条消息")
         if status == "complete":
             return response
+        has_newer_turn = db.execute(
+            "SELECT EXISTS(SELECT 1 FROM turns WHERE chat_id=%s AND id>%s)", (cid, turn_id)
+        ).fetchone()[0]
+        if has_newer_turn or (response or {}).get("profile_revision") != _profile_revision(db, cid):
+            raise HTTPException(409, "此请求之后已更新会话或资料，请按当前资料重新发起请求。")
         db.execute("DELETE FROM messages WHERE turn_id=%s AND role!='user'", (turn_id,))
     else:
         turn_id = db.execute("INSERT INTO turns(chat_id,request_id,question) VALUES (%s,%s,%s) RETURNING id",
@@ -236,5 +248,8 @@ def run_turn(db, user_id: int, cid: UUID, request_id: UUID, text: str) -> dict:
             (cid, turn_id, ids, Jsonb(result["cards"])),
         ).fetchone()[0]
     db.execute("INSERT INTO messages(turn_id,role,content) VALUES (%s,'assistant',%s)", (turn_id, Jsonb(result)))
-    db.execute("UPDATE turns SET status=%s,response=%s WHERE id=%s", (status, Jsonb(result), turn_id))
+    stored_result = result
+    if status == "retryable_error":
+        stored_result = {**result, "profile_revision": _profile_revision(db, cid)}
+    db.execute("UPDATE turns SET status=%s,response=%s WHERE id=%s", (status, Jsonb(stored_result), turn_id))
     return result

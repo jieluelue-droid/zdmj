@@ -174,7 +174,14 @@ async function send(event) {
     await api("/api/chats/" + cid + "/messages", body("POST", retry));
     retry = null; textBox.value = ""; notice.textContent = "";
     await refreshChat(); await loadList();
-  } catch (error) { notice.textContent = error.message + " 重新发送可重试。"; }
+  } catch (error) {
+    if (error.status === 409) {
+      retry = null;
+      notice.textContent = error.message;
+    } else {
+      notice.textContent = error.message + " 重新发送可重试。";
+    }
+  }
   finally { lock(false); }
 }
 

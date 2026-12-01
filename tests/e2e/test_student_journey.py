@@ -280,3 +280,36 @@ def test_model_timeout_retries_the_same_request(page, live_url, three_jobs, monk
     chat = page.request.get(f"{live_url}/api/chats/{cid}").json()
     assert len(chat["recommendations"]) == 1
     assert [item["content"]["text"] for item in chat["messages"] if item["role"] == "user"] == [FULL_REQUEST]
+
+
+def test_outdated_retry_requires_a_new_request(page, live_url, three_jobs, monkeypatch):
+    """会话资料已更新后显示 409 提示，再次提交使用新的请求编号。"""
+    from app import models_api
+    from app.jobs import search
+
+    cid = _sign_in(page, live_url, "旧请求重试学生")
+    profile = f"{live_url}/api/chats/{cid}/profile"
+    assert page.request.patch(profile, data={"fields": {"graduate_class": 2027}}).ok
+    question = "帮我推荐财务岗"
+
+    def timeout(_texts):
+        """在旧请求中模拟向量模型故障。"""
+        raise models_api.ModelError("timeout")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(search, "embed", timeout)
+        initial = _send(page, question)
+        assert initial.status == 503
+    expect(page.get_by_role("status")).to_contain_text("重新发送可重试")
+    assert page.request.patch(profile, data={"fields": {"graduate_class": 2026}}).ok
+    stale = _send(page, question)
+    assert stale.status == 409
+    assert stale.request.post_data_json == initial.request.post_data_json
+    expect(page.get_by_role("status")).to_contain_text("请按当前资料重新发起请求")
+    expect(page.get_by_role("status")).not_to_contain_text("重新发送可重试")
+
+    restarted = _send(page, question)
+    assert restarted.ok, restarted.text()
+    assert restarted.request.post_data_json["request_id"] != stale.request.post_data_json["request_id"]
+    expect(page.locator("#profile-fields")).to_contain_text("2026")
+    expect(page.get_by_role("article")).to_have_count(0)
