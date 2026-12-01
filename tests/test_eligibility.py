@@ -81,3 +81,27 @@ def test_pending_jobs_keep_verified_constraints_and_prioritize_source(db, seed_j
     assert [item["job_id"] for item in pending_jobs(
         db, {"direction": "财务", "required_cities": ["北京"]}, {ambiguous}, INSTANT,
     )] == [needs_student]
+
+
+def test_internship_conditions_preserve_explicit_student_answers(db, seed_job):
+    """在读、出勤、办公技能和按公告原句自评都需要学生明确确认。"""
+    from app.jobs.eligibility import assess_job
+
+    self_assessment = "具有良好的沟通协作能力。"
+    job = seed_job(required_year=None, requirements=[
+        {"kind": "student_status", "operator": "eq", "operand": True, "evidence_quote": "本科及以上学历在读"},
+        {"kind": "days_per_week", "operator": "one_of", "operand": [4, 5], "evidence_quote": "每周4-5天出勤"},
+        {"kind": "office_proficiency", "operator": "eq", "operand": True, "evidence_quote": "熟练使用Office办公软件"},
+        {"kind": "self_assessments", "field_key": self_assessment, "operator": "eq", "operand": True,
+         "evidence_quote": self_assessment},
+    ])
+    assert assess_job(db, job, {}, INSTANT)["missing_fields"] == [
+        "student_status", "days_per_week", "office_proficiency", "self_assessments",
+    ]
+    profile = {
+        "student_status": True, "days_per_week": 5, "office_proficiency": True,
+        "self_assessments": {self_assessment: True},
+    }
+    assert assess_job(db, job, profile, INSTANT)["state"] == "eligible"
+    assert assess_job(db, job, {**profile, "days_per_week": 3}, INSTANT)["state"] == "ineligible"
+    assert assess_job(db, job, {**profile, "student_status": False}, INSTANT)["state"] == "ineligible"
