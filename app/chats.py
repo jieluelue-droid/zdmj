@@ -103,3 +103,19 @@ def patch_profile(cid: UUID, body: ProfilePatch, user_id=Depends(current_user_id
     """保存学生手工更正的字段，记录本人填写的值。"""
     owned_chat(db, user_id, cid)
     return save_fields(db, user_id, cid, body.fields, body.fields)
+
+
+class ChatMessage(BaseModel):
+    """用幂等请求编号关联用户提交的原文。"""
+    request_id: UUID
+    text: str
+
+
+@router.post("/{cid}/messages")
+def send_message(cid: UUID, body: ChatMessage, user_id=Depends(current_user_id), db=Depends(get_db)):
+    """执行完整对话轮，模型故障返回可重试的 HTTP 状态。"""
+    from app.assistant.graph import run_turn
+    if not body.text.strip():
+        raise HTTPException(422, "消息不能为空")
+    result = run_turn(db, user_id, cid, body.request_id, body.text)
+    return JSONResponse(result, status_code=503 if result["kind"] == "retryable_error" else 200)
