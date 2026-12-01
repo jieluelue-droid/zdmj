@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -24,7 +24,8 @@ def test_graduation_rule(db, seed_job):
     ({"application_status": "unknown"}, {"graduate_class": 2027}, "verify_source"),
     ({"application_status": "upcoming"}, {"graduate_class": 2027}, "ineligible"),
     ({"requirements_reviewed_at": None}, {}, "verify_source"),
-    ({"deadline_kind": "no_fixed"}, {"graduate_class": 2027}, "eligible"),
+    ({"deadline_kind": "no_fixed", "status_checked_at": "2026-12-01T12:00:00+00:00"},
+     {"graduate_class": 2027}, "eligible"),
     ({"city": "上海市"}, {"required_cities": ["北京"], "graduate_class": 2027}, "ineligible"),
     ({"city": "上海市"}, {"preferred_cities": ["北京"], "graduate_class": 2027}, "eligible"),
 ])
@@ -47,6 +48,17 @@ def test_date_and_exact_deadlines_use_the_announcement_clock(db, seed_job):
     assert assess_job(db, unknown_tz, student, datetime(2026, 12, 2, 12, tzinfo=timezone.utc))["state"] == "verify_source"
     assert assess_job(db, date_only, student, datetime(2026, 12, 2, 16, tzinfo=timezone.utc))["state"] == "ineligible"
     assert assess_job(db, exact, student, datetime(2026, 12, 2, 4, tzinfo=timezone.utc))["state"] == "ineligible"
+
+
+def test_open_evidence_without_fixed_deadline_expires_after_24_hours(db, seed_job):
+    """到达开放证据有效期时转为待核实，并保留已知硬性冲突。"""
+    from app.jobs.eligibility import assess_job
+
+    checked = INSTANT - timedelta(hours=24)
+    job = seed_job(deadline_kind="no_fixed", fetched_at=checked.isoformat(), status_checked_at=checked.isoformat())
+    assert assess_job(db, job, {"graduate_class": 2027}, INSTANT - timedelta(seconds=1))["state"] == "eligible"
+    assert assess_job(db, job, {"graduate_class": 2027}, INSTANT)["state"] == "verify_source"
+    assert assess_job(db, job, {"graduate_class": 2026}, INSTANT)["state"] == "ineligible"
 
 
 def test_certificate_and_degree_rules(db, seed_job):

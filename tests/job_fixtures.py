@@ -24,7 +24,9 @@ def seed_job(db):
         deadline_on = overrides.pop("deadline_on", None)
         if deadline_at and deadline_on is None:
             deadline_on = deadline_at.date().isoformat()
-        deadline_kind = overrides.pop("deadline_kind", "exact" if deadline_on else "no_fixed")
+        deadline_kind = overrides.pop("deadline_kind", "exact")
+        if deadline_kind == "exact" and deadline_on is None:
+            deadline_on = "2099-12-31"
         checked_at = overrides.pop("status_checked_at", "2026-11-25T09:00:00+08:00")
         reviewed_at = overrides.pop("requirements_reviewed_at", "2026-11-25T09:00:00+08:00")
         fetched_at = overrides.pop("fetched_at", "2026-11-25T08:00:00+08:00")

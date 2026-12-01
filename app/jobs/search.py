@@ -35,6 +35,7 @@ CANDIDATE_RESULT_SQL = """
         COALESCE(j.deadline_raw, j.deadline_on::text,
                 CASE WHEN j.deadline_kind = 'no_fixed' THEN '无固定截止日期' END) AS deadline_label,
         src.source_page_url AS source_url, j.apply_url,
+        to_char(j.status_checked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS status_checked_at,
         job_preferred_hits(j.id, %(profile)s, %(at_time)s) AS preferred_hits
     FROM selected JOIN jobs AS j ON j.id = selected.id
     LEFT JOIN job_sources AS src ON src.job_id = j.id AND src.id = j.status_source_id

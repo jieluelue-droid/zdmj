@@ -16,7 +16,7 @@ JOB_FIELDS = (
     "recruitment_type", "category", "employment_type", "published_on", "deadline_on",
     "deadline_at", "deadline_raw", "deadline_kind", "deadline_timezone", "site_active",
 )
-SOURCE_KIND_CAN_VERIFY = frozenset({"original_public_page", "platform_detail"})
+SOURCE_KIND_CAN_VERIFY = frozenset({"original_public_page", "platform_detail", "application_status"})
 
 
 def _source_key(kind, url, observed):

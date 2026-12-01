@@ -3,7 +3,9 @@ from datetime import datetime, timezone
 from html.parser import HTMLParser
 import json
 from pathlib import Path
-from urllib.parse import urlsplit
+import re
+from urllib.parse import parse_qs, urlsplit
+from uuid import UUID
 
 import httpx
 from psycopg.rows import dict_row
@@ -12,6 +14,11 @@ from app.jobs.store import (
     JOB_FIELDS, _source_key, _timestamp, _validate_quote, _write_requirements, _write_source,
     import_snapshot,
 )
+
+CICC_BASE = "https://cicc.zhiye.com"
+CICC_DETAIL_API = CICC_BASE + "/api/JobAd/GetJobAdInfo"
+CICC_LIST_API = CICC_BASE + "/api/Jobad/GetJobAdPageList"
+CICC_PORTAL_ID = "1bb97a43-1bb9-42c2-b5c6-19ddc82c0cb9"
 
 
 class VisibleText(HTMLParser):
@@ -164,6 +171,120 @@ def _fetch_text(url):
         return _page_text(content.decode(response.encoding or "utf-8", errors="replace"))
 
 
+def _cicc_json(url, *, params=None, payload=None):
+    """读取中金公开详情或项目实习搜索的数据，保留原始返回值。"""
+    with httpx.stream("POST" if payload is not None else "GET", url, params=params, json=payload,
+                      headers={"Cache-Control": "no-cache"}, timeout=5, follow_redirects=False) as response:
+        response.raise_for_status()
+        content = bytearray()
+        for chunk in response.iter_bytes():
+            content.extend(chunk)
+            if len(content) > 2_000_000:
+                raise ValueError("公开岗位接口响应超过上限")
+        return json.loads(content)
+
+
+def _cicc_listing_open(known):
+    """核对中金当前列表和详情数据具备同岗身份、有效状态及原审核正文。"""
+    url = urlsplit(known["url"])
+    advert_id = str(UUID(parse_qs(url.query).get("jobAdId", [""])[0]))
+    archived = known["text"] or ""
+    code = re.search(r"\((J\d+)\)$", archived.partition("\n")[0])
+    if not code or "工作职责：" not in archived or "任职资格：" not in archived:
+        return None
+    detail_reply = _cicc_json(CICC_DETAIL_API, params={
+        "jobAdId": advert_id, "category": 1, "PortalId": CICC_PORTAL_ID,
+        "displayFields": json.dumps(["jobAdName", "Duty", "Require", "Category", "Kind", "LocId", "PostDate", "Org"]),
+    })
+    listing_reply = _cicc_json(CICC_LIST_API, payload={
+        "Category": [3], "DisplayFields": ["Category", "Kind", "LocId", "Org", "EndTime", "PostDate"],
+        "PageIndex": 0, "PageSize": 10, "PortalId": CICC_PORTAL_ID, "KeyWords": code[1],
+    })
+    if not isinstance(detail_reply, dict) or not isinstance(listing_reply, dict):
+        return None
+    detail, listing = detail_reply.get("Data"), listing_reply.get("Data")
+    if detail_reply.get("Code") != 200 or listing_reply.get("Code") != 200:
+        return None
+    if not isinstance(detail, dict) or not isinstance(listing, list):
+        return None
+    match = next((entry for entry in listing if isinstance(entry, dict) and entry.get("Id") == advert_id), None)
+    if not match or detail.get("Id") != advert_id:
+        return None
+    if not all(item.get("Status") == 1 and item.get("EndTimeInt") == 0 and str(item.get("CategoryId")) == "3"
+               for item in (detail, match)):
+        return None
+    if detail.get("EndTime") != "0001-01-01T00:00:00" or match.get("EndTime") != "2222-02-02T00:00:00":
+        return None
+    title = archived.partition("\n")[0]
+    duties, _, requirements = archived.partition("工作职责：")[2].partition("任职资格：")
+    requirements = requirements.rsplit("立即申请", 1)[0]
+    original_locations = archived.partition("工作地点：")[2].partition("\n")[0]
+    if not all(_same_cicc_ad(item, title, duties, requirements, original_locations) for item in (detail, match)):
+        return None
+    return {"detail_api": CICC_DETAIL_API, "listing_api": CICC_LIST_API,
+            "detail": detail, "listing_match": match}
+
+
+def _same_cicc_ad(item, title, duties, requirements, original_locations):
+    """逐项比对职位标识、职责、资格和地点，发现实质更新时留待重新审阅。"""
+    locations = item.get("LocNames")
+    if not isinstance(locations, list) or any(not isinstance(city, str) for city in locations):
+        return False
+    places = {city.rsplit("·", 1)[-1].strip() for city in locations}
+    archived_places = set(re.split(r"[,，、]\s*", original_locations))
+    return (item.get("JobAdName") == title and places == archived_places
+            and isinstance(item.get("Duty"), str) and " ".join(item["Duty"].split()) == " ".join(duties.split())
+            and isinstance(item.get("Require"), str)
+            and " ".join(item["Require"].split()) == " ".join(requirements.split()))
+
+
+def _renew_cicc_status(db, job_id, source, latest_evidence, observed_at):
+    """新增当前状态证据而保留历史公告、审核条款及其职责来源。"""
+    status_quote = '"Status":1'
+    with db.transaction():
+        job = db.execute(
+            """SELECT application_status, deadline_kind, status_checked_at FROM jobs
+               WHERE id = %s FOR UPDATE""", (job_id,),
+        ).fetchone()
+        current = db.execute(
+            """SELECT id FROM job_sources WHERE job_id = %s AND source_kind = 'original_public_page'
+                  AND source_page_url = %s ORDER BY fetched_at DESC, id DESC LIMIT 1""",
+            (job_id, source["url"]),
+        ).fetchone()
+        if (not job or job[:2] != ("open", "no_fixed") or job[2] >= observed_at
+                or not current or current[0] != source["source_id"]):
+            return
+        evidence_text = json.dumps({
+            "detail": latest_evidence["detail"], "listing_match": latest_evidence["listing_match"],
+        }, ensure_ascii=False, separators=(",", ":"))
+        status_source, *_ = _write_source(db, job_id, {
+            "source_kind": "application_status", "url": source["url"], "fetched_at": observed_at.isoformat(),
+            "raw_record": latest_evidence, "raw_text": evidence_text,
+        })
+        db.execute(
+            """UPDATE jobs SET status_checked_at = %s, status_source_id = %s, status_quote = %s
+               WHERE id = %s""", (observed_at, status_source, status_quote, job_id),
+        )
+
+
+def _refresh_cicc_status(db, job_id, source):
+    """通过该岗位实际公开的详情和列表复核无固定截止的开放状态。"""
+    current = db.execute(
+        """SELECT application_status, deadline_kind, status_checked_at
+           FROM jobs WHERE id = %s""", (job_id,),
+    ).fetchone()
+    if not current or current[:2] != ("open", "no_fixed"):
+        return
+    observed_at = datetime.now(timezone.utc)
+    if (observed_at - current[2]).total_seconds() < 24 * 60 * 60:
+        return
+    try:
+        if result := _cicc_listing_open(source):
+            _renew_cicc_status(db, job_id, source, result, observed_at)
+    except (httpx.HTTPError, ValueError):
+        return
+
+
 def _job_sources(db, job_id):
     """按最近采集顺序读取该岗位的原文和出处。"""
     with db.cursor(row_factory=dict_row) as cursor:
@@ -208,6 +329,10 @@ def read_sources(db, job_id: int, *, refresh: bool = False) -> list[dict]:
             if source["source_kind"] == "original_public_page":
                 latest.setdefault(source["url"], source)
         for url, source in latest.items():
+            original = urlsplit(url)
+            if original.hostname == "cicc.zhiye.com" and original.path == "/custom/projectxq":
+                _refresh_cicc_status(db, job_id, source)
+                continue
             try:
                 text = _fetch_text(url)
             except (httpx.HTTPError, ValueError):
