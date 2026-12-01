@@ -41,18 +41,8 @@ require_current_revision
 "${compose[@]}" up --wait -d db
 "${compose[@]}" run --rm --no-deps web python -m app.migrate
 
-# 仅首次导入已核实的交付数据；后续发布复用数据库与已有索引。
-"${compose[@]}" run -T --rm --no-deps web python - <<'PY'
-import json
-from pathlib import Path
-from app.db import connect
-from app.jobs.store import import_snapshot
-
-with connect() as db:
-    if not db.execute("SELECT EXISTS (SELECT 1 FROM jobs)").fetchone()[0]:
-        snapshot = json.loads(Path("delivery/jobs.json").read_text(encoding="utf-8-sig"))
-        import_snapshot(db, snapshot)
-PY
+# 每次发布按稳定岗位标识补齐交付数据，打印新增数和数据库实际总数。
+"${compose[@]}" run -T --rm --no-deps web python -m app.jobs.store import-missing delivery/jobs.json
 "${compose[@]}" run --rm --no-deps web python -m app.jobs.search index
 require_current_revision
 "${compose[@]}" up --wait -d --no-build

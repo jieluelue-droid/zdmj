@@ -310,6 +310,30 @@ def import_snapshot(db, snapshot: dict) -> int:
     return len(keys)
 
 
+def import_missing_snapshot(db, snapshot: dict) -> tuple[int, int]:
+    """部署时按来源和站内编号补齐缺岗，返回实际新增数及事务内数据库总数。"""
+    candidates = {}
+    for raw in snapshot["jobs"]:
+        job = raw if "sources" in raw else _legacy_job(raw, snapshot)
+        key = job.get("source_site", SOURCE_SITE), job["source_job_id"]
+        candidates.setdefault(key, []).append(job)
+    with db.transaction():
+        # 将查重与写入串行化，覆盖并发发布及普通导入；学生可继续读取岗位。
+        db.execute("LOCK TABLE jobs IN SHARE ROW EXCLUSIVE MODE")
+        existing = db.execute(
+            """SELECT j.source_site, j.source_job_id FROM jobs j
+               JOIN unnest(%s::text[], %s::text[]) AS incoming(site, job_id)
+                 ON (j.source_site, j.source_job_id) = (incoming.site, incoming.job_id)""",
+            ([site for site, _ in candidates], [job_id for _, job_id in candidates]),
+        ).fetchall()
+        for key in existing:
+            del candidates[key]
+        missing = [job for records in candidates.values() for job in records]
+        added = import_snapshot(db, {**snapshot, "jobs": missing})
+        total = db.execute("SELECT count(*) FROM jobs").fetchone()[0]
+    return added, total
+
+
 def export_snapshot(db) -> dict:
     """在一次一致读取中导出岗位、稳定来源键、条款沿革和采集范围。"""
     with db.cursor(row_factory=dict_row) as cursor:
@@ -351,10 +375,15 @@ def main():
     from app.db import connect
 
     parser = argparse.ArgumentParser(description="导入或导出岗位快照")
-    parser.add_argument("command", choices=("import", "export"))
+    parser.add_argument("command", choices=("import", "import-missing", "export"))
     parser.add_argument("file", type=Path)
     args = parser.parse_args()
-    if args.command == "import":
+    if args.command == "import-missing":
+        snapshot = json.loads(args.file.read_text(encoding="utf-8-sig"))
+        with connect() as db:
+            added, total = import_missing_snapshot(db, snapshot)
+        print(f"jobs_added={added} jobs_total={total}")
+    elif args.command == "import":
         snapshot = json.loads(args.file.read_text(encoding="utf-8-sig"))
         with connect() as db:
             count = import_snapshot(db, snapshot)
