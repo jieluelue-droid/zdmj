@@ -4,6 +4,7 @@ const draftBox = document.querySelector("#draft");
 const notice = document.querySelector("#notice");
 const form = document.querySelector("#message-form");
 const textBox = document.querySelector("#message");
+const jumpButton = document.querySelector("#jump-to-message");
 const fieldNames = {degree:"学历",major:"专业",graduate_class:"毕业届别",certificates:"证书及成绩",experience_years:"工作年限",experiences:"经历",direction:"求职方向",required_cities:"只看城市",preferred_cities:"优先城市",student_status:"是否在读",days_per_week:"每周可到岗天数",office_proficiency:"是否熟练使用 Office",self_assessments:"本人确认的条件"};
 const errors = {format:"仅支持 PDF，可换文件或直接粘贴文字。",no_text:"未提取到文字，请上传文字版 PDF，或粘贴文字。",damaged_pdf:"PDF 损坏或有密码，请换文件或粘贴文字。",model_unavailable:"解析服务暂时不可用，可稍后重试。"};
 const counts = new Set(["graduate_class","experience_years","days_per_week"]);
@@ -111,6 +112,7 @@ async function refreshChat() {
   stream.replaceChildren();
   if (!data.messages.length) stream.append(node("p", "说说你是哪一届、学什么专业、想找哪类岗位，也可以上传文字版 PDF 简历。", "empty"));
   for (const msg of data.messages) showMessage(msg);
+  jumpButton.hidden = !stream.querySelector(".job-card");
   const fields = document.querySelector("#profile-fields"); fields.replaceChildren();
   if (!Object.keys(data.profile).length) fields.append(node("dd", "还没有已确认的资料", "hint"));
   for (const [key,val] of Object.entries(data.profile)) fields.append(node("dt", fieldNames[key] || key), node("dd", valueText(val)));
@@ -145,14 +147,30 @@ function lock(value) {
   document.querySelector("#resume").disabled = value;
 }
 
+// 在纯 HTTP 环境中也使用加密随机值生成同格式的 UUID v4。
+function newRequestId() {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+}
+
+// 从岗位列表中的任意位置返回输入区并开始追问。
+function focusComposer() {
+  form.scrollIntoView({block: "center"});
+  textBox.focus({preventScroll: true});
+}
+
 // 发送新消息或用同一请求号重试失败的推荐。
 async function send(event) {
   event.preventDefault();
   if (busy || !cid || !textBox.value.trim()) return;
   const text = textBox.value;
-  if (!retry || retry.text !== text) retry = {text, request_id: crypto.randomUUID()};
   lock(true); notice.textContent = "正在核对岗位与公告…";
   try {
+    if (!retry || retry.text !== text) retry = {text, request_id: newRequestId()};
     await api("/api/chats/" + cid + "/messages", body("POST", retry));
     retry = null; textBox.value = ""; notice.textContent = "";
     await refreshChat(); await loadList();
@@ -243,6 +261,7 @@ async function start() {
   } catch (error) { notice.textContent = error.message; }
 }
 form.addEventListener("submit", send);
+jumpButton.addEventListener("click", focusComposer);
 document.querySelector("#resume").addEventListener("change", upload);
 document.querySelector("#new-chat").addEventListener("click", createChat);
 document.querySelector("#logout").addEventListener("click", logout);

@@ -104,6 +104,8 @@ def test_sends_from_insecure_ip_origin(page, live_url, three_jobs):
     issued_ids = [UUID(response.request.post_data_json["request_id"]) for response in (first, second)]
     assert all(value.version == 4 and value.variant == RFC_4122 for value in issued_ids)
     assert issued_ids[0] != issued_ids[1]
+    expect(page.get_by_role("button", name="发送", exact=True)).to_be_enabled()
+    page.context.unroute_all(behavior="wait")
 
 
 def test_mobile_can_follow_up_in_long_results(new_context, live_url, seed_job):
