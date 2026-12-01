@@ -69,6 +69,12 @@ function showCard(card) {
   article.dataset.jobId = card.job_id;
   article.append(node("h3", card.title), node("p", [card.company, valueText(card.locations)].filter(Boolean).join(" · ")));
   article.append(node("p", "可报名 · " + (card.deadline_label || "期限待核实")));
+  if (card.status_checked_at) {
+    const checked = new Date(card.status_checked_at);
+    const time = node("time", "最近核实 · " + checked.toLocaleString("zh-CN", {timeZone: "Asia/Shanghai", hour12: false}) + "（北京时间）", "hint");
+    time.dateTime = card.status_checked_at;
+    article.append(time);
+  }
   const qualifies = node("details"); qualifies.open = true;
   qualifies.append(node("summary", "报名资格依据"));
   for (const item of card.eligibility_evidence || []) {

@@ -36,6 +36,7 @@ def _send(page, question):
     """从聊天表单提交文字并返回实际消息接口响应。"""
     page.get_by_label("告诉我你的背景和求职意向").fill(question)
     with page.expect_response(
+        # 只等待这次学生发送消息的提交响应。
         lambda response: response.url.endswith("/messages") and response.request.method == "POST"
     ) as response:
         page.get_by_role("button", name="发送", exact=True).click()
@@ -76,6 +77,7 @@ def test_recommends_from_text(page, live_url, three_jobs):
     assert response.ok, response.text()
     cards = page.get_by_role("article")
     expect(cards).to_have_count(3)
+    expect(cards.first.get_by_text("最近核实", exact=False)).to_be_visible()
     expect(cards.first.get_by_text("岗位原文 · 独立完成对账")).to_be_visible()
     expect(cards.first.get_by_text("你的经历 · 独立完成对账")).to_be_visible()
     expect(page.locator("#profile-fields")).to_contain_text("2027")
@@ -243,6 +245,7 @@ def test_invalid_pdf_recovers_through_text(
     path = tmp_path / sample
     path.write_bytes(contents if contents is not None else scan_pdf)
     with page.expect_response(
+        # 只等待当前上传文件对应的响应。
         lambda response: response.url.endswith("/resumes") and response.request.method == "POST"
     ) as response:
         page.get_by_label("上传 PDF 简历").set_input_files(path)
