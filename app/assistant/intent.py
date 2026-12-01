@@ -29,7 +29,17 @@ FACT_PROMPT = (
     "self_assessments 为条款原句到布尔值的映射，不能把公告要求认作学生经历。"
     "方向优先提取明确申请、接受的岗位类别（例如金融实习）。不可把经历或兴趣改作应聘方向。"
     "接受某些城市表示可选偏好，仅在明确只看、仅限或必须时记作硬地点。"
+    "学生明确取消城市限制时，required_cities 为空数组，新偏好仍写入 preferred_cities。"
     "学生逐条明确自评时完整提取每一条，每条原文保留原标点。"
+)
+
+CITY_LIMIT_CANCELLATION = re.compile(
+    r"(?:^|[，,。；;：:！!\n])\s*"
+    r"(?P<quote>(?:我(?:现在)?|现在)?(?:"
+    r"(?:不限|不限制|不再限制)(?:工作)?(?:城市|地点|地区)"
+    r"|(?:工作)?(?:城市|地点|地区)(?:不限|不限制)"
+    r"|不再(?:只看|只考虑|仅限)[^，,。；;：:！？!?\n]+?))"
+    r"(?=\s*(?:[，,。；;！!\n]|$))"
 )
 
 
@@ -72,6 +82,13 @@ def extracted_fields(facts, text):
                 value = list(dict.fromkeys([*fields.get(name, []), *value]))
             fields[name] = value
             extracts[name] = quote if name not in extracts else extracts[name] + "\n" + quote
+    cancellations = list(CITY_LIMIT_CANCELLATION.finditer(text))
+    if cancellations:
+        latest = cancellations[-1]
+        required_quotes = extracts.get("required_cities", "").splitlines()
+        if not any(text.rfind(quote) > latest.start("quote") for quote in required_quotes if quote.strip()):
+            fields["required_cities"] = []
+            extracts["required_cities"] = latest.group("quote")
     for listing in re.finditer(r"(?:我|本人)(?:在[^。！？\n]{0,32})?(?:自行|逐项|逐条)?确认以下(?:条款|能力|条件)[。:：]?\s*((?:「[^」\n]+」[、，,\s]*)+)", text):
         for clause in re.findall(r"「([^」\n]+)」", listing.group(1)):
             fields.setdefault("self_assessments", {})[clause] = True
