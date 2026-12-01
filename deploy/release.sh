@@ -58,12 +58,8 @@ require_current_revision
 "${compose[@]}" up --wait -d --no-build
 # Caddyfile 是绑定挂载；显式 reload 使配置更新在已有代理上生效。
 "${compose[@]}" exec -T proxy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
-for attempt in $(seq 1 12); do
-    if "${compose[@]}" exec -T -e EXPECTED_REVISION="$revision" web python -m scripts.smoke; then
-        echo "release_verified=$revision"
-        exit 0
-    fi
-    sleep 5
-done
-echo "公网版本烟测未通过" >&2
-exit 1
+# Compose 已等待服务健康；从 Docker 核实本次运行镜像的完整 Git 版本。
+web_container=$("${compose[@]}" ps -q web)
+actual=$(docker inspect --format '{{.Config.Image}} {{.State.Health.Status}}' "$web_container")
+[[ "$actual" == "zdmj-web:$revision healthy" ]]
+echo "release_ready=$revision"

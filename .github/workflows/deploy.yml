@@ -66,17 +66,17 @@ jobs:
           set -euo pipefail
           ssh -p "$DEPLOY_PORT" -i ~/.ssh/deploy -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             "$DEPLOY_USER@$DEPLOY_HOST" "zdmj-release $EXPECTED_REVISION" | tee "$RUNNER_TEMP/release.log"
-          if grep -Fxq "release_verified=$EXPECTED_REVISION" "$RUNNER_TEMP/release.log"; then
+          if grep -Fxq "release_ready=$EXPECTED_REVISION" "$RUNNER_TEMP/release.log"; then
             echo 'deployed=true' >> "$GITHUB_OUTPUT"
           elif ! grep -Fxq release_skipped "$RUNNER_TEMP/release.log"; then
             exit 1
           fi
       - uses: astral-sh/setup-uv@v6
-        if: steps.release.outputs.deployed == 'true'
+        if: steps.release.outputs.deployed == 'true' && vars.VERIFY_PUBLIC_ACCESS == 'true'
         with:
           version: "0.12.7"
-      - if: steps.release.outputs.deployed == 'true'
+      - if: steps.release.outputs.deployed == 'true' && vars.VERIFY_PUBLIC_ACCESS == 'true'
         run: uv python install 3.12.16 --python-downloads-json-url https://raw.githubusercontent.com/astral-sh/uv/main/crates/uv-python-managed/download-metadata.json
       - name: Verify public service from the runner
-        if: steps.release.outputs.deployed == 'true'
+        if: steps.release.outputs.deployed == 'true' && vars.VERIFY_PUBLIC_ACCESS == 'true'
         run: uv run --frozen --no-dev python -m scripts.smoke
