@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ '注册' if registering else '登录' }} · 求职手记</title><link href="/static/app.css" rel="stylesheet"><script src="/static/auth.js" defer></script></head>
+<body class="auth-body"><header class="top"><a class="brand" href="/"><i aria-hidden="true"></i>求职手记</a><span>央国企求职助手</span></header>
+<main class="auth-wrap"><section class="auth-intro"><p class="eyebrow">央国企 · 岗位检索</p><h1>找到可以报名的<br>下一份工作。</h1><p>从你的学历、经历和意向出发，逐条核对岗位的报名条件和职责原文。</p></section>
+<section class="auth-card"><h2>{{ '创建账号' if registering else '登录' }}</h2><form id="auth-form" data-register="{{ 'true' if registering else 'false' }}"><label>账号<input name="account" required autocomplete="username" autofocus></label><label>密码<input name="password" type="password" required autocomplete="{{ 'new-password' if registering else 'current-password' }}"></label><p id="auth-error" role="alert"></p><button class="primary" type="submit">{{ '注册并登录' if registering else '登录' }}</button></form>
+<p class="switch">{{ '已有账号？' if registering else '还没有账号？' }} <a href="{{ '/login' if registering else '/register' }}">{{ '登录' if registering else '注册' }}</a></p></section></main></body></html>

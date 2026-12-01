@@ -1,0 +1,31 @@
+[project]
+name = "zdmj"
+version = "0.1.0"
+requires-python = "==3.12.16"
+dependencies = [
+    "argon2-cffi>=25.1.0",
+    "beautifulsoup4>=4.15.0",
+    "fastapi>=0.165.0",
+    "httpx>=0.29.0",
+    "jinja2>=3.1.6",
+    "jsonschema>=4.26.0",
+    "langgraph>=1.2.25",
+    "pgvector>=0.4",
+    "psycopg[binary]>=3.3.9",
+    "pypdf>=7.2.0",
+    "python-dotenv>=1.2.4",
+    "python-multipart>=0.0.34",
+    "tiktoken>=0.14.0",
+    "uvicorn>=0.55.0",
+]
+
+[[tool.uv.index]]
+url = "https://pypi.org/simple"
+default = true
+
+[dependency-groups]
+dev = [
+    "pip-audit>=2.10.1",
+    "pytest>=9.2.0",
+    "pytest-playwright>=0.10.0",
+]
