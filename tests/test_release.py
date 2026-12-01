@@ -1,6 +1,15 @@
 import pytest
 
 
+def test_forced_ssh_entry_only_accepts_one_release_revision():
+    """发布身份只能提交固定命令与一项完整 SHA。"""
+    from deploy.ssh_entrypoint import accepted_revision
+    sha = "a" * 40
+    assert accepted_revision("zdmj-release " + sha) == sha
+    for command in ("", "pwd", "zdmj-release short", "zdmj-release " + sha + " other", "zdmj-release " + sha + "\n"):
+        assert accepted_revision(command) is None
+
+
 def test_revision_is_visible(api, monkeypatch):
     """确认数据库和向量扩展就绪时，公网端点返回部署版本。"""
     monkeypatch.setenv("APP_REVISION", "test-revision")
@@ -18,7 +27,7 @@ def test_smoke_refuses_wrong_revision(api, monkeypatch):
     check(api, "http://testserver", "current")
 
 
-def test_stale_release_skips_before_checkout_and_docker(tmp_path):
+def test_stale_release_skips_before_checkout_and_docker(tmp_path, monkeypatch):
     """在独立临时仓库验证旧 SHA 不会切走当前代码或运行 Docker。"""
     import os
     from pathlib import Path
@@ -46,3 +55,17 @@ def test_stale_release_skips_before_checkout_and_docker(tmp_path):
                             env={**os.environ, "RELEASE_BRANCH": "feature/student-release"})
     assert "release_skipped" in result.stdout.splitlines()
     assert subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=clone, text=True).strip() == tip
+
+    # 旧检出没有 deploy/release.sh，首次发布必须从新提交直接取得该脚本。
+    from deploy.ssh_entrypoint import release_script
+    source_script = source / "deploy" / "release.sh"
+    source_script.parent.mkdir()
+    source_script.write_bytes(b"echo updated\n")
+    subprocess.run(["git", "add", "deploy/release.sh"], cwd=source, check=True)
+    subprocess.run([*git_commit, "new release script"], cwd=source, check=True)
+    newest = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip()
+    monkeypatch.chdir(clone)
+    origin = subprocess.check_output(["git", "remote", "get-url", "origin"], text=True).strip()
+    assert not (clone / "deploy" / "release.sh").exists()
+    assert release_script(old, os.environ, origin, "feature/student-release") is None
+    assert release_script(newest, os.environ, origin, "feature/student-release") == b"echo updated\n"
