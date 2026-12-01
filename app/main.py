@@ -6,11 +6,12 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app import auth
+from app import auth, chats
 from app.db import ROOT, get_db
 
 app = FastAPI(title="央国企求职助手", docs_url=None, redoc_url=None)
 app.include_router(auth.router)
+app.include_router(chats.router)
 templates = Jinja2Templates(directory=ROOT / "web/templates")
 app.mount("/static", StaticFiles(directory=ROOT / "web/static"), name="static")
 
