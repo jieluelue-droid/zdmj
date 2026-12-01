@@ -1,0 +1,248 @@
+{
+  "collected_on": "2026-12-01",
+  "timezone": "Asia/Shanghai",
+  "coverage": "公开首页和央国企搜索列表中的同四个岗位。匿名打开四个站内详情均到学员登录页。另核对一个岗位的中国公共招聘网原页。未翻页采集。附一张独立公告卡片作字段对照。",
+  "value_conventions": "homepage.data 保留所选公开对象原键、null、空字符串及空数组。undefined_keys 记录无 JSON 对应值的原键。search_result.visible_text 是逐条查看的浏览器文本，日期列由该文本转换。original_public_page 仅在实际读取原页时出现。",
+  "jobs": [
+    {
+      "site_job_id": "24d89c67-d960-5c80-8d59-f2171464b1c9",
+      "job_title": "人保寿险公司-贵州分公司-综合类-财务综合岗-2027届校招（贵阳）(J81041)",
+      "platform_detail_url": "https://www.zhidianmijin.com.cn/jobs/24d89c67-d960-5c80-8d59-f2171464b1c9",
+      "homepage": {
+        "url": "https://www.zhidianmijin.com.cn/",
+        "fetched_at": "2026-12-01T16:09:47+08:00",
+        "section": "企业卡片",
+        "data": {
+          "id": "24d89c67-d960-5c80-8d59-f2171464b1c9",
+          "title": "人保寿险公司-贵州分公司-综合类-财务综合岗-2027届校招（贵阳）(J81041)",
+          "city": "贵州省·贵阳市",
+          "salary": null,
+          "degree": "本科及以上",
+          "experience": null,
+          "graduate_classes": [],
+          "position_type": "校招",
+          "major_requirement": "金融, 会计, 经济学类"
+        },
+        "company_context": {
+          "id": "38a46f46-cdac-b5bd-baa8-b66788918c44",
+          "name": "中国人民保险集团股份有限公司",
+          "company_page_url": "https://www.zhidianmijin.com.cn/companies/38a46f46-cdac-b5bd-baa8-b66788918c44"
+        },
+        "visible_text": "人保寿险公司-贵州分公司-综合类-财务综合岗-2027届校招（贵阳）(J81041)\n本科及以上\n校招\n金融, 会计, 经济学类\n贵阳市"
+      },
+      "search_result": {
+        "url": "https://www.zhidianmijin.com.cn/jobs?direction=desc&pageSize=20&sort=latest&companyNature=%E5%A4%AE%E5%9B%BD%E4%BC%81&query=J81041",
+        "visible_text": "人保寿险公司-贵州分公司-综合类-财务综合岗-2027届校招（贵阳）(J81041)\n本科及以上\n校招\n金融, 会计, 经济学类\n贵阳市\n无固定截止日期\n中国人民保险集团股份有限公司\n央企\n官网\n2026年11月30日 发布",
+        "published_on": "2026-11-30",
+        "deadline_label": "无固定截止日期",
+        "deadline_on": null,
+        "source_label": "官网",
+        "company_name": "中国人民保险集团股份有限公司",
+        "company_nature": "央企"
+      },
+      "detail_check": {
+        "checked_at": "2026-12-01T16:10:43+08:00",
+        "page_title": "学员登录｜职点迷津",
+        "access": "requires_student_login"
+      }
+    },
+    {
+      "site_job_id": "0b70c38f-f35f-f13c-e1f7-0fc017955e1c",
+      "job_title": "造价管理岗(J49433)",
+      "platform_detail_url": "https://www.zhidianmijin.com.cn/jobs/0b70c38f-f35f-f13c-e1f7-0fc017955e1c",
+      "homepage": {
+        "url": "https://www.zhidianmijin.com.cn/",
+        "fetched_at": "2026-12-01T16:09:47+08:00",
+        "section": "企业卡片",
+        "data": {
+          "id": "0b70c38f-f35f-f13c-e1f7-0fc017955e1c",
+          "title": "造价管理岗(J49433)",
+          "city": "北京市, 国外",
+          "salary": null,
+          "degree": "本科及以上",
+          "experience": null,
+          "graduate_classes": [],
+          "position_type": "社招",
+          "major_requirement": "工程造价, 工程管理, 土木工程"
+        },
+        "company_context": {
+          "id": "c70ec5a8-e08a-5ea6-d093-30eeaf11d1f7",
+          "name": "中国交通建设集团有限公司",
+          "company_page_url": "https://www.zhidianmijin.com.cn/companies/c70ec5a8-e08a-5ea6-d093-30eeaf11d1f7"
+        },
+        "visible_text": "造价管理岗(J49433)\n本科及以上\n社招\n工程造价, 工程管理, 土木工程\n北京市、国外"
+      },
+      "search_result": {
+        "url": "https://www.zhidianmijin.com.cn/jobs?direction=desc&pageSize=20&sort=latest&companyNature=%E5%A4%AE%E5%9B%BD%E4%BC%81&query=J49433",
+        "visible_text": "造价管理岗(J49433)\n本科及以上\n社招\n工程造价, 工程管理, 土木工程\n北京市、国外\n2027年1月29日 截止\n中国交通建设集团有限公司\n央企\n官网\n2026年11月30日 发布",
+        "published_on": "2026-11-30",
+        "deadline_label": "2027年1月29日 截止",
+        "deadline_on": "2027-01-29",
+        "source_label": "官网",
+        "company_name": "中国交通建设集团有限公司",
+        "company_nature": "央企"
+      },
+      "detail_check": {
+        "checked_at": "2026-12-01T16:10:44+08:00",
+        "page_title": "学员登录｜职点迷津",
+        "access": "requires_student_login"
+      }
+    },
+    {
+      "site_job_id": "933204c8-c9d0-83f1-228e-5fb9373e9b1a",
+      "job_title": "信息技术工程师（人工智能方向）",
+      "platform_detail_url": "https://www.zhidianmijin.com.cn/jobs/933204c8-c9d0-83f1-228e-5fb9373e9b1a",
+      "homepage": {
+        "url": "https://www.zhidianmijin.com.cn/",
+        "fetched_at": "2026-12-01T16:09:47+08:00",
+        "section": "企业卡片",
+        "data": {
+          "id": "933204c8-c9d0-83f1-228e-5fb9373e9b1a",
+          "title": "信息技术工程师（人工智能方向）",
+          "city": "西安, 鄠邑区",
+          "salary": null,
+          "degree": "硕士",
+          "experience": null,
+          "graduate_classes": [],
+          "position_type": null,
+          "major_requirement": null
+        },
+        "company_context": {
+          "id": "17b315a2-13cc-527a-7d34-fd9a99cb14ba",
+          "name": "中国电气装备集团有限公司",
+          "company_page_url": "https://www.zhidianmijin.com.cn/companies/17b315a2-13cc-527a-7d34-fd9a99cb14ba"
+        },
+        "visible_text": "信息技术工程师（人工智能方向）\n硕士\n西安市、鄠邑区"
+      },
+      "search_result": {
+        "url": "https://www.zhidianmijin.com.cn/jobs?direction=desc&pageSize=20&sort=latest&companyNature=%E5%A4%AE%E5%9B%BD%E4%BC%81&query=%E4%BF%A1%E6%81%AF%E6%8A%80%E6%9C%AF%E5%B7%A5%E7%A8%8B%E5%B8%88%EF%BC%88%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD%E6%96%B9%E5%90%91%EF%BC%89",
+        "visible_text": "信息技术工程师（人工智能方向）\n硕士\n西安市、鄠邑区\n无固定截止日期\n中国电气装备集团有限公司\n央企\n第三方\n2026年11月29日 发布",
+        "published_on": "2026-11-29",
+        "deadline_label": "无固定截止日期",
+        "deadline_on": null,
+        "source_label": "第三方",
+        "company_name": "中国电气装备集团有限公司",
+        "company_nature": "央企"
+      },
+      "detail_check": {
+        "checked_at": "2026-12-01T16:10:44+08:00",
+        "page_title": "学员登录｜职点迷津",
+        "access": "requires_student_login"
+      }
+    },
+    {
+      "site_job_id": "1a2ab85d-9c42-9c6e-d016-d546be7eed06",
+      "job_title": "纺纱工",
+      "platform_detail_url": "https://www.zhidianmijin.com.cn/jobs/1a2ab85d-9c42-9c6e-d016-d546be7eed06",
+      "homepage": {
+        "url": "https://www.zhidianmijin.com.cn/",
+        "fetched_at": "2026-12-01T16:09:47+08:00",
+        "section": "截止岗位卡片",
+        "data": {
+          "announcement": {
+            "status": "none",
+            "announcements": []
+          },
+          "isActive": true,
+          "category": null,
+          "city": "襄阳市, 湖北省襄阳市襄州区伙牌镇际华三五四二纺织有限公司",
+          "companyName": "际华三五四二纺织有限公司",
+          "companyNature": "央企",
+          "deadline": "2026-12-01",
+          "deadlineKind": "exact",
+          "degree": null,
+          "experience": null,
+          "graduateClasses": [],
+          "employerName": "际华三五四二纺织有限公司",
+          "id": "1a2ab85d-9c42-9c6e-d016-d546be7eed06",
+          "majorRequirement": "",
+          "hasZhidaSource": false,
+          "requirementSnippets": null,
+          "positionType": null,
+          "publicId": "1a2ab85d-9c42-9c6e-d016-d546be7eed06",
+          "publishDate": "2026-11-24",
+          "sourceStatedEmployerName": null,
+          "sourceType": "mohrss",
+          "sourceUrl": "http://job.mohrss.gov.cn/cjobs/jobinfolist/cb21/showgw?id=81805099",
+          "sourcePolicyClass": "official",
+          "officialSourceUrl": "http://job.mohrss.gov.cn/cjobs/jobinfolist/cb21/showgw?id=81805099",
+          "salary": "3000-4000元/月",
+          "title": "纺纱工"
+        },
+        "undefined_keys": [
+          "historicalSourceLabel"
+        ],
+        "visible_text": "纺纱工\n今日截止\n襄阳市、湖北省襄阳市襄州区伙牌镇际华三五四二纺织有限公司\n央企\n际华三五四二纺织有限公司\n薪资待遇：\n3000-4000元/月"
+      },
+      "search_result": {
+        "url": "https://www.zhidianmijin.com.cn/jobs?direction=desc&pageSize=20&sort=latest&companyNature=%E5%A4%AE%E5%9B%BD%E4%BC%81&query=%E7%BA%BA%E7%BA%B1%E5%B7%A5",
+        "visible_text": "纺纱工\n襄阳市、湖北省襄阳市襄州区伙牌镇际华三五四二纺织有限公司\n2026年12月1日 截止\n\n今日截止\n\n际华三五四二纺织有限公司\n央企\n官网\n2026年11月24日 发布",
+        "published_on": "2026-11-24",
+        "deadline_label": "2026年12月1日 截止",
+        "deadline_on": "2026-12-01",
+        "source_label": "官网",
+        "company_name": "际华三五四二纺织有限公司",
+        "company_nature": "央企"
+      },
+      "detail_check": {
+        "checked_at": "2026-12-01T16:10:45+08:00",
+        "page_title": "学员登录｜职点迷津",
+        "access": "requires_student_login"
+      },
+      "original_public_page": {
+        "source_name": "中国公共招聘网",
+        "url_listed_by_site": "http://job.mohrss.gov.cn/cjobs/jobinfolist/cb21/showgw?id=81805099",
+        "resolved_url": "http://job.mohrss.gov.cn/cjobs/htmls/cb21gwPages/81805099.html",
+        "fetched_at": "2026-12-01T16:12:21+08:00",
+        "values": {
+          "岗位名": "纺纱工",
+          "招聘单位": "际华三五四二纺织有限公司",
+          "学历要求": "其他",
+          "工作性质": "全职",
+          "工作地点": "湖北省襄阳市襄州区伙牌镇际华三五四二纺织有限公司",
+          "提供住宿": "面议",
+          "发布机构": "襄阳市就业服务局",
+          "薪资": "3000元以上/月",
+          "岗位描述": "有经验者优先"
+        }
+      }
+    }
+  ],
+  "independent_announcement_example": {
+    "explanation": "同一公开首页的独立公告卡片。与上述四个岗位的关联均未获证实。",
+    "page_url": "https://www.zhidianmijin.com.cn/announcements/aab9c398-c584-a8c4-3e8b-331d720ae34c",
+    "observed_on_url": "https://www.zhidianmijin.com.cn/",
+    "fetched_at": "2026-12-01T16:09:47+08:00",
+    "data": {
+      "id": "aab9c398-c584-a8c4-3e8b-331d720ae34c",
+      "title": "中国电科36所2027届校园招聘开启",
+      "company_name": "中国电子科技集团公司第三十六研究所",
+      "company_nature": "央企子公司、国企、科研",
+      "company_logo_url": null,
+      "domain": "xiaoyuan",
+      "status": "active",
+      "nature_list": [
+        "校招"
+      ],
+      "batch_list": [
+        "秋招正式批"
+      ],
+      "graduate_list": [],
+      "city_list": [
+        "上海市",
+        "杭州市",
+        "嘉兴市"
+      ],
+      "published_date": "2026-11-29",
+      "deadline_text": null,
+      "source_type": null,
+      "source_link": "https://mp.weixin.qq.com/s/3MOScEhPYKQPOGQYrFsP7w",
+      "announced_position_count": null,
+      "company_id": "7b5a6a43-d7c4-bbf0-064c-a5fac4cd8666",
+      "publisher_name": null,
+      "company_name_match_source": null,
+      "end_date": null,
+      "deadline_display": null
+    }
+  }
+}
