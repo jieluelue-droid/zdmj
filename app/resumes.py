@@ -33,7 +33,7 @@ def parse_pdf(data: bytes) -> str:
 
 
 @router.post("/{cid}/resumes")
-def upload(cid: UUID, file: UploadFile = File(...), user_id=Depends(current_user_id), db=Depends(get_db)):
+def upload(cid: UUID, file: UploadFile = File(...), user_id=Depends(current_user_id), db=Depends(get_db, scope="function")):
     """提取本人会话中的 PDF 原文，创建待学生核对的资料草稿。"""
     owned_chat(db, user_id, cid)
     try:
@@ -59,7 +59,7 @@ class Confirmation(BaseModel):
 
 
 @router.post("/{cid}/resumes/{draft_id}/confirm")
-def confirm(cid: UUID, draft_id: UUID, body: Confirmation, user_id=Depends(current_user_id), db=Depends(get_db)):
+def confirm(cid: UUID, draft_id: UUID, body: Confirmation, user_id=Depends(current_user_id), db=Depends(get_db, scope="function")):
     """在所属会话应用核对值；重复确认不覆盖之后的更正。"""
     chat = owned_chat(db, user_id, cid, lock=True)
     row = db.execute("SELECT fields,extracts,confirmed_at FROM resume_drafts WHERE chat_id=%s AND id=%s FOR UPDATE",

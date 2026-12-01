@@ -25,7 +25,7 @@ def token_key(request: Request):
     return sha256(request.cookies.get("session", "").encode("utf-8")).digest()
 
 
-def current_user_id(request: Request, db=Depends(get_db)) -> int:
+def current_user_id(request: Request, db=Depends(get_db, scope="function")) -> int:
     """检查当前 Cookie 是否对应有效会话，并返回账号标识。"""
     row = db.execute("SELECT user_id FROM sessions WHERE token_key=%s AND expires_at>now()",
                      (token_key(request),)).fetchone()
@@ -35,7 +35,7 @@ def current_user_id(request: Request, db=Depends(get_db)) -> int:
 
 
 @router.post("/api/auth/register", status_code=201)
-def register(body: Credentials, db=Depends(get_db)):
+def register(body: Credentials, db=Depends(get_db, scope="function")):
     """将原始账号和 Argon2id 密码摘要原子保存，并报告重名。"""
     raw = body.account.encode("utf-8")
     row = db.execute(
@@ -49,7 +49,7 @@ def register(body: Credentials, db=Depends(get_db)):
 
 
 @router.post("/api/auth/login", status_code=204)
-def login(body: Credentials, db=Depends(get_db)):
+def login(body: Credentials, db=Depends(get_db, scope="function")):
     """比对原始账号和密码，为当前浏览器签发独立可撤销令牌。"""
     raw = body.account.encode("utf-8")
     row = db.execute("SELECT id,account_bytes,password_hash FROM accounts WHERE account_key=%s",
@@ -69,7 +69,7 @@ def login(body: Credentials, db=Depends(get_db)):
 
 
 @router.post("/api/auth/logout", status_code=204)
-def logout(request: Request, user_id=Depends(current_user_id), db=Depends(get_db)):
+def logout(request: Request, user_id=Depends(current_user_id), db=Depends(get_db, scope="function")):
     """删除本次登录的令牌，同时清除浏览器 Cookie。"""
     db.execute("DELETE FROM sessions WHERE token_key=%s AND user_id=%s", (token_key(request), user_id))
     response = Response(status_code=204)

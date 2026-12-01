@@ -69,7 +69,7 @@ def save_fields(db, user_id, cid, fields, extracts):
 
 
 @router.post("", status_code=201)
-def create_chat(user_id=Depends(current_user_id), db=Depends(get_db)):
+def create_chat(user_id=Depends(current_user_id), db=Depends(get_db, scope="function")):
     """创建只属于当前账号的新会话。"""
     cid = uuid4()
     db.execute("INSERT INTO chats(id,user_id) VALUES (%s,%s)", (cid, user_id))
@@ -77,7 +77,7 @@ def create_chat(user_id=Depends(current_user_id), db=Depends(get_db)):
 
 
 @router.get("")
-def list_chats(user_id=Depends(current_user_id), db=Depends(get_db)):
+def list_chats(user_id=Depends(current_user_id), db=Depends(get_db, scope="function")):
     """按最后活动时间列出本账号的会话。"""
     rows = db.execute("SELECT id,title,updated_at FROM chats WHERE user_id=%s ORDER BY updated_at DESC,id",
                       (user_id,))
@@ -85,7 +85,7 @@ def list_chats(user_id=Depends(current_user_id), db=Depends(get_db)):
 
 
 @router.get("/{cid}")
-def get_chat(cid: UUID, user_id=Depends(current_user_id), db=Depends(get_db)):
+def get_chat(cid: UUID, user_id=Depends(current_user_id), db=Depends(get_db, scope="function")):
     """恢复会话原文、已确认资料以及推荐时的卡片顺序。"""
     chat = owned_chat(db, user_id, cid)
     rows = db.execute(
@@ -99,7 +99,7 @@ def get_chat(cid: UUID, user_id=Depends(current_user_id), db=Depends(get_db)):
 
 
 @router.patch("/{cid}/profile")
-def patch_profile(cid: UUID, body: ProfilePatch, user_id=Depends(current_user_id), db=Depends(get_db)):
+def patch_profile(cid: UUID, body: ProfilePatch, user_id=Depends(current_user_id), db=Depends(get_db, scope="function")):
     """保存学生手工更正的字段，记录本人填写的值。"""
     owned_chat(db, user_id, cid)
     return save_fields(db, user_id, cid, body.fields, body.fields)
@@ -112,7 +112,7 @@ class ChatMessage(BaseModel):
 
 
 @router.post("/{cid}/messages")
-def send_message(cid: UUID, body: ChatMessage, user_id=Depends(current_user_id), db=Depends(get_db)):
+def send_message(cid: UUID, body: ChatMessage, user_id=Depends(current_user_id), db=Depends(get_db, scope="function")):
     """执行完整对话轮，模型故障返回可重试的 HTTP 状态。"""
     from app.assistant.graph import run_turn
     if not body.text.strip():
