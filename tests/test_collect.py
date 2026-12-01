@@ -90,6 +90,7 @@ def test_refresh_changed_announcement_requires_rechecking(db, monkeypatch):
 
     collect.collect_pages(db, [fixture_manifest()], fetch_fixture)
     job_id = db.execute("SELECT id FROM jobs").fetchone()[0]
+    # 模拟原公告刷新后明确显示报名已结束。
     monkeypatch.setattr(collect, "_fetch_text", lambda url: "财务综合岗（测试夹具）\n报名已结束")
     current = collect.read_sources(db, job_id, refresh=True)
     assert any("报名已结束" in source["text"] for source in current)

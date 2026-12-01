@@ -36,6 +36,7 @@ def embed(texts: list[str]) -> list[list[float]]:
         return []
     data = _request("embeddings", "EMBED_MODEL", {"input": texts})
     try:
+        # 按模型返回的序号恢复每条输入所对应的向量。
         rows = sorted(data["data"], key=lambda row: row["index"])
         if [row["index"] for row in rows] != list(range(len(texts))):
             raise ValueError("向量数量有误")

@@ -55,6 +55,7 @@ def test_index_changed_duties_and_retry_after_embed_failure(db, seed_job, monkey
     from app.models_api import ModelError
 
     monkeypatch.setenv("EMBED_MODEL", "indexed-fixture")
+    # 为本轮每条输入返回可重复的测试向量。
     monkeypatch.setattr(search, "embed", lambda texts: [[1.0, 0.5] for _ in texts])
     changed = seed_job()
     unchanged = seed_job()
@@ -72,6 +73,7 @@ def test_index_changed_duties_and_retry_after_embed_failure(db, seed_job, monkey
     monkeypatch.setattr(search, "embed", fail_embedding)
     with pytest.raises(ModelError, match="临时失败"):
         search.search_page(db, PROFILE, [1.0, 0.0], set(), INSTANT)
+    # 为本轮每条输入返回可重复的测试向量。
     monkeypatch.setattr(search, "embed", lambda texts: [[1.0, 0.5] for _ in texts])
     assert search.index_pending(db) == 1
     result = search.search_page(db, PROFILE, [1.0, 0.0], set(), INSTANT)
