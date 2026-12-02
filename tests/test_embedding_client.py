@@ -50,11 +50,14 @@ def test_deepseek_flash_structured_request(monkeypatch, model_requests, base, mo
     assert models_api.model_json([], schema) == {}
     request, = model_requests
     body = json.loads(request.content)
-    assert body["response_format"]["json_schema"]["schema"] == schema
     if fast_mode:
         assert body["thinking"] == {"type": "disabled"}
+        assert body["response_format"] == {"type": "json_object"}
+        assert body["messages"][0]["role"] == "system"
+        assert '"additionalProperties":false' in body["messages"][0]["content"]
     else:
         assert "thinking" not in body
+        assert body["response_format"]["json_schema"]["schema"] == schema
 
 
 @pytest.mark.parametrize("valid_retry", [True, False])
@@ -83,8 +86,10 @@ def test_deepseek_retries_invalid_schema_once(monkeypatch, valid_retry):
                 models_api.model_json(messages, schema)
     assert len(sent) == 2
     assert all(payload["thinking"] == {"type": "disabled"} for payload in sent)
-    assert sent[1]["messages"][:-1] == messages
-    assert '"additionalProperties":false' in sent[1]["messages"][-1]["content"]
+    for payload in sent:
+        assert payload["messages"][1:] == messages[1:]
+        assert payload["messages"][0]["content"].startswith(messages[0]["content"])
+    assert sent[1]["messages"][0] != sent[0]["messages"][0]
 
 
 def test_separate_embedding_service_keeps_chat_key_private(monkeypatch, model_requests):

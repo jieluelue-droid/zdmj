@@ -74,26 +74,33 @@ def _validated_reply(data, schema: dict) -> dict:
 
 
 def model_json(messages: list[dict], schema: dict) -> dict:
-    """请求严格的 JSON 对象；官方 Flash 的格式错误可按明确的结构纠正一次。"""
-    body = {"messages": messages, "response_format": {"type": "json_schema", "json_schema": {
-        "name": schema.get("title", "result"), "strict": True, "schema": schema,
-    }}}
+    """按供应商支持的 JSON 协议请求对象，并校验所有返回字段。"""
     flash = (os.getenv("CHAT_MODEL") == "deepseek-flash"
              and urlsplit(os.getenv("MODEL_BASE_URL", "").strip()).hostname == "api.deepseek.com")
-    if flash:
-        # 结构化任务使用非思考模式，避免完整简历在等待 JSON 时超时。
-        body["thinking"] = {"type": "disabled"}
+    if not flash:
+        data = _request("chat/completions", "CHAT_MODEL", {
+            "messages": messages, "response_format": {"type": "json_schema", "json_schema": {
+                "name": schema.get("title", "result"), "strict": True, "schema": schema,
+            }},
+        })
+        return _validated_reply(data, schema)
+
+    # 官方 JSON 模式由系统消息规定输出结构，重试时保留最后一条学生问题。
+    turns = list(messages)
+    system = turns.pop(0)["content"] if turns and turns[0]["role"] == "system" else ""
+    schema_text = json.dumps(schema, ensure_ascii=False, separators=(",", ":"))
+    instruction = (system + "\n\n输出符合下列 JSON Schema 的单个 JSON 对象实例。"
+                   "完整填写必填字段，每层仅返回定义的属性并遵守类型和枚举。\n" + schema_text)
+    body = {"thinking": {"type": "disabled"}, "response_format": {"type": "json_object"},
+            "messages": [{"role": "system", "content": instruction}, *turns]}
     data = _request("chat/completions", "CHAT_MODEL", body)
     try:
         return _validated_reply(data, schema)
-    except ModelError:
-        if not flash:
-            raise
-    schema_text = json.dumps(schema, ensure_ascii=False, separators=(",", ":"))
-    body["messages"] = [*messages, {"role": "user", "content": (
-        "请按原任务重新输出单个 JSON 对象，严格遵守以下 JSON Schema。"
-        "仅返回定义的字段，按声明的类型填写值。\n" + schema_text
-    )}]
+    except ModelError as error:
+        hint = "上次输出格式错误，请依据上述结构重新生成完整的 JSON 对象。"
+        if isinstance(error.__cause__, ValidationError):
+            hint += f"请核对 {error.__cause__.json_path} 的 {error.__cause__.validator} 约束。"
+        body["messages"][0] = {"role": "system", "content": instruction + "\n" + hint}
     return _validated_reply(_request("chat/completions", "CHAT_MODEL", body), schema)
 
 

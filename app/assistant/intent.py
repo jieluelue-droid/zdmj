@@ -15,7 +15,8 @@ INTENT = structured("turn_intent", {
     "action": {"type": "string", "enum": ["recommend", "followup", "clarify", "answer"]},
     "facts": FACTS, "ordinal": {"type": ["integer", "null"]},
     "recommendation_id": {"type": ["integer", "null"]},
-    "topic": {"type": "string", "enum": ["eligibility", "salary", "deadline", "apply", "duties"]},
+    "topic": {"type": "string", "enum": ["eligibility", "salary", "deadline", "apply", "duties"],
+              "description": "追问时选对应的岗位主题，其他动作统一填 eligibility。"},
     "reply": STRING,
 })
 EXTRACT = structured("resume_fields", {"facts": FACTS})
