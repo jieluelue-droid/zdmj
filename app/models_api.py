@@ -25,12 +25,9 @@ def _request(endpoint, model_variable, body):
     headers = {}
     if base_variable == "MODEL_BASE_URL" and (key := os.environ.get("MODEL_API_KEY")):
         headers["Authorization"] = f"Bearer {key}"
-    payload = {"model": model, **body}
-    if endpoint == "chat/completions" and model == "deepseek-flash" and urlsplit(base).hostname == "api.deepseek.com":
-        # 结构化任务使用非思考模式，避免完整简历在等待 JSON 时超时。
-        payload["thinking"] = {"type": "disabled"}
     try:
-        response = httpx.post(f"{base}/{endpoint}", json=payload, headers=headers, timeout=45)
+        response = httpx.post(f"{base}/{endpoint}", json={"model": model, **body},
+                              headers=headers, timeout=45)
         response.raise_for_status()
         return response.json()
     except (httpx.HTTPError, ValueError) as error:
@@ -63,14 +60,8 @@ def embed_query(text: str) -> list[float]:
     return embed([text])[0]
 
 
-def model_json(messages: list[dict], schema: dict) -> dict:
-    """要求模型按照给定 JSON Schema 生成可解析对象。"""
-    data = _request("chat/completions", "CHAT_MODEL", {
-        "messages": messages,
-        "response_format": {"type": "json_schema", "json_schema": {
-            "name": schema.get("title", "result"), "strict": True, "schema": schema,
-        }},
-    })
+def _validated_reply(data, schema: dict) -> dict:
+    """解析回复并校验所有字段，只有符合约定的对象才能进入业务流程。"""
     try:
         content = data["choices"][0]["message"]["content"]
         result = json.loads(content)
@@ -80,6 +71,30 @@ def model_json(messages: list[dict], schema: dict) -> dict:
         return result
     except (KeyError, IndexError, ValueError, TypeError, ValidationError) as error:
         raise ModelError("模型返回了无效的结构化结果") from error
+
+
+def model_json(messages: list[dict], schema: dict) -> dict:
+    """请求严格的 JSON 对象；官方 Flash 的格式错误可按明确的结构纠正一次。"""
+    body = {"messages": messages, "response_format": {"type": "json_schema", "json_schema": {
+        "name": schema.get("title", "result"), "strict": True, "schema": schema,
+    }}}
+    flash = (os.getenv("CHAT_MODEL") == "deepseek-flash"
+             and urlsplit(os.getenv("MODEL_BASE_URL", "").strip()).hostname == "api.deepseek.com")
+    if flash:
+        # 结构化任务使用非思考模式，避免完整简历在等待 JSON 时超时。
+        body["thinking"] = {"type": "disabled"}
+    data = _request("chat/completions", "CHAT_MODEL", body)
+    try:
+        return _validated_reply(data, schema)
+    except ModelError:
+        if not flash:
+            raise
+    schema_text = json.dumps(schema, ensure_ascii=False, separators=(",", ":"))
+    body["messages"] = [*messages, {"role": "user", "content": (
+        "请按原任务重新输出单个 JSON 对象，严格遵守以下 JSON Schema。"
+        "仅返回定义的字段，按声明的类型填写值。\n" + schema_text
+    )}]
+    return _validated_reply(_request("chat/completions", "CHAT_MODEL", body), schema)
 
 
 def structured(name, properties):

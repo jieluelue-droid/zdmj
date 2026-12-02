@@ -57,6 +57,36 @@ def test_deepseek_flash_structured_request(monkeypatch, model_requests, base, mo
         assert "thinking" not in body
 
 
+@pytest.mark.parametrize("valid_retry", [True, False])
+def test_deepseek_retries_invalid_schema_once(monkeypatch, valid_retry):
+    """复现简历 JSON 多出标题的故障，验证重试能恢复且两次无效时仍拒绝。"""
+    monkeypatch.setenv("MODEL_BASE_URL", "https://api.deepseek.com")
+    monkeypatch.setenv("CHAT_MODEL", "deepseek-flash")
+    schema = models_api.structured("resume_fields", {"facts": {"type": "array"}})
+    messages = models_api.instructions("从简历中提取事实。", {"text": "我是本科生。"})
+    sent = []
+
+    def respond(request):
+        """模拟官方接口偶发的额外字段，并按次序返回复测结果。"""
+        sent.append(json.loads(request.content))
+        result = {"facts": [], "title": "模拟简历"}
+        if len(sent) == 2 and valid_retry:
+            result = {"facts": []}
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(result)}}]})
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        monkeypatch.setattr(models_api.httpx, "post", client.post)
+        if valid_retry:
+            assert models_api.model_json(messages, schema) == {"facts": []}
+        else:
+            with pytest.raises(models_api.ModelError):
+                models_api.model_json(messages, schema)
+    assert len(sent) == 2
+    assert all(payload["thinking"] == {"type": "disabled"} for payload in sent)
+    assert sent[1]["messages"][:-1] == messages
+    assert '"additionalProperties":false' in sent[1]["messages"][-1]["content"]
+
+
 def test_separate_embedding_service_keeps_chat_key_private(monkeypatch, model_requests):
     """启用独立地址时，只有原对话服务能收到对话密钥。"""
     monkeypatch.setenv("EMBED_BASE_URL", "http://embeddings:8080/v1/")
