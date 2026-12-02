@@ -23,7 +23,7 @@ def model_requests(monkeypatch):
     def respond(request):
         """按请求类型返回结构化对话结果或与输入数目相符的向量。"""
         requests.append(request)
-        if request.url.path == "/v1/chat/completions":
+        if request.url.path in {"/v1/chat/completions", "/chat/completions"}:
             return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
         assert request.url.path == "/v1/embeddings"
         texts = json.loads(request.content)["input"]
@@ -34,6 +34,27 @@ def model_requests(monkeypatch):
     with httpx.Client(transport=httpx.MockTransport(respond)) as client:
         monkeypatch.setattr(models_api.httpx, "post", client.post)
         yield requests
+
+
+@pytest.mark.parametrize(("base", "model", "fast_mode"), [
+    ("https://api.deepseek.com", "deepseek-flash", True),
+    ("https://api.deepseek.com/v1/", "deepseek-flash", True),
+    ("https://chat.example/v1", "deepseek-flash", False),
+    ("https://api.deepseek.com", "another-model", False),
+])
+def test_deepseek_flash_structured_request(monkeypatch, model_requests, base, model, fast_mode):
+    """核实官方 Flash 请求关闭思考以避免简历超时，其他服务按原协议取 JSON。"""
+    monkeypatch.setenv("MODEL_BASE_URL", base)
+    monkeypatch.setenv("CHAT_MODEL", model)
+    schema = models_api.structured("resume_fields", {})
+    assert models_api.model_json([], schema) == {}
+    request, = model_requests
+    body = json.loads(request.content)
+    assert body["response_format"]["json_schema"]["schema"] == schema
+    if fast_mode:
+        assert body["thinking"] == {"type": "disabled"}
+    else:
+        assert "thinking" not in body
 
 
 def test_separate_embedding_service_keeps_chat_key_private(monkeypatch, model_requests):

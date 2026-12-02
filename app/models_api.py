@@ -3,6 +3,7 @@
 import json
 import math
 import os
+from urllib.parse import urlsplit
 
 import httpx
 from jsonschema import Draft202012Validator, ValidationError
@@ -24,9 +25,12 @@ def _request(endpoint, model_variable, body):
     headers = {}
     if base_variable == "MODEL_BASE_URL" and (key := os.environ.get("MODEL_API_KEY")):
         headers["Authorization"] = f"Bearer {key}"
+    payload = {"model": model, **body}
+    if endpoint == "chat/completions" and model == "deepseek-flash" and urlsplit(base).hostname == "api.deepseek.com":
+        # 结构化任务使用非思考模式，避免完整简历在等待 JSON 时超时。
+        payload["thinking"] = {"type": "disabled"}
     try:
-        response = httpx.post(f"{base}/{endpoint}", json={"model": model, **body},
-                              headers=headers, timeout=45)
+        response = httpx.post(f"{base}/{endpoint}", json=payload, headers=headers, timeout=45)
         response.raise_for_status()
         return response.json()
     except (httpx.HTTPError, ValueError) as error:
