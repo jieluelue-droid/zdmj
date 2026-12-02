@@ -36,9 +36,9 @@ git checkout --quiet --detach "$revision"
 [[ "$(git rev-parse HEAD)" == "$revision" ]]
 compose=(docker compose --env-file "$release_env" -f compose.prod.yaml)
 "${compose[@]}" config --quiet
-"${compose[@]}" build web
+"${compose[@]}" build embeddings web
 require_current_revision
-"${compose[@]}" up --wait -d db
+"${compose[@]}" up --no-build --wait -d db embeddings
 "${compose[@]}" run --rm --no-deps web python -m app.migrate
 
 # 每次发布按稳定岗位标识补齐交付数据，打印新增数和数据库实际总数。

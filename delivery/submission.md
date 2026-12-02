@@ -6,7 +6,9 @@
 
 部署入口使用 HTTP，默认端口为 TCP 7081。从公网访问时，在 ECS 安全组的入方向放行该端口。[注册页](http://101.200.80.8:7081/register)
 
-使用 Python 3.12.16、PostgreSQL 17 和 pgvector。在项目根目录配置数据库与真实对话模型，应用可以用浏览器自行注册账号。留空 `EMBED_MODEL` 时，应用用真实 PostgreSQL 文本检索召回候选，再由对话模型处理意图和职责匹配。此次六份简历的实测采用此配置。[环境变量样板](../.env.example) · [评测报告](evaluation.md)
+使用 Python 3.12.16、PostgreSQL 17 和 pgvector。生产推荐通过 Docker 内网地址 `http://embeddings:8080/v1` 调用 `bge-small-zh-v1.5`，以 512 维向量检索岗位。ONNX Runtime CPU 使用一个进程和一个推理线程，容器配额为 0.75 vCPU。发布脚本在服务就绪后为新增或变更的岗位生成索引。[生产配置](../compose.prod.yaml)
+
+本地开发时，留空 `EMBED_MODEL` 可使用 PostgreSQL 文本检索。交付评测中的六份简历使用了该配置。[环境变量样板](../.env.example) · [评测报告](evaluation.md)
 
 ```sh
 uv sync --frozen

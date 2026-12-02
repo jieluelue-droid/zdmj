@@ -14,6 +14,21 @@ services:
       interval: 3s
       timeout: 3s
       retries: 30
+  embeddings:
+    image: zdmj-bge:${APP_REVISION:?set APP_REVISION}
+    build:
+      context: ./deploy/embeddings
+      args:
+        MODEL_HUB: ${BGE_MODEL_HUB:-https://huggingface.co}
+        PIP_INDEX_URL: ${BGE_PIP_INDEX_URL:-https://pypi.org/simple}
+    restart: unless-stopped
+    cpus: 0.75
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz',timeout=5)"]
+      interval: 20s
+      timeout: 8s
+      retries: 5
+      start_period: 20s
   web:
     image: zdmj-web:${APP_REVISION:?set APP_REVISION}
     build:
@@ -28,12 +43,15 @@ services:
       MODEL_BASE_URL: ${MODEL_BASE_URL:-}
       MODEL_API_KEY: ${MODEL_API_KEY:-}
       CHAT_MODEL: ${CHAT_MODEL:-}
-      EMBED_MODEL: ${EMBED_MODEL:-}
+      EMBED_BASE_URL: ${EMBED_BASE_URL-http://embeddings:8080/v1}
+      EMBED_MODEL: ${EMBED_MODEL-bge-small-zh-v1.5}
       MODEL_CONTEXT_TOKENS: ${MODEL_CONTEXT_TOKENS:-32768}
       MODEL_RESERVED_TOKENS: ${MODEL_RESERVED_TOKENS:-2048}
       DEMO_URL: ${DEMO_URL:?set the public URL for smoke checks}
     depends_on:
       db:
+        condition: service_healthy
+      embeddings:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz',timeout=5)"]
