@@ -14,12 +14,15 @@ class ModelError(RuntimeError):
 
 def _request(endpoint, model_variable, body):
     """向配置的模型服务发送请求，隐藏凭据及简历原文。"""
-    base = os.environ.get("MODEL_BASE_URL", "").rstrip("/")
+    base_variable = "MODEL_BASE_URL"
+    if model_variable == "EMBED_MODEL" and os.environ.get("EMBED_BASE_URL", "").strip():
+        base_variable = "EMBED_BASE_URL"
+    base = os.environ.get(base_variable, "").strip().rstrip("/")
     model = os.environ.get(model_variable)
     if not base or not model:
-        raise ModelError(f"缺少 MODEL_BASE_URL 或 {model_variable}")
+        raise ModelError(f"缺少 {base_variable} 或 {model_variable}")
     headers = {}
-    if key := os.environ.get("MODEL_API_KEY"):
+    if base_variable == "MODEL_BASE_URL" and (key := os.environ.get("MODEL_API_KEY")):
         headers["Authorization"] = f"Bearer {key}"
     try:
         response = httpx.post(f"{base}/{endpoint}", json={"model": model, **body},
@@ -46,6 +49,14 @@ def embed(texts: list[str]) -> list[list[float]]:
         return vectors
     except (IndexError, KeyError, ValueError, TypeError, OverflowError) as error:
         raise ModelError("模型返回了无效向量") from error
+
+
+def embed_query(text: str) -> list[float]:
+    """按模型要求为检索查询添加指令，再生成与岗位索引同空间的向量。"""
+    model = os.environ.get("EMBED_MODEL", "").strip().casefold()
+    if model in {"bge-small-zh-v1.5", "baai/bge-small-zh-v1.5"}:
+        text = "为这个句子生成表示以用于检索相关文章：" + text
+    return embed([text])[0]
 
 
 def model_json(messages: list[dict], schema: dict) -> dict:

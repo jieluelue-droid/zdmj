@@ -33,6 +33,7 @@ def test_missing_model_configuration_is_explicit(monkeypatch):
     """未配置真实模型时必须可辨识地失败。"""
     from app import models_api
     monkeypatch.delenv("MODEL_BASE_URL", raising=False)
+    monkeypatch.delenv("EMBED_BASE_URL", raising=False)
     with pytest.raises(models_api.ModelError):
         models_api.embed(["财务"])
 

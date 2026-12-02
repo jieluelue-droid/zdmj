@@ -1,0 +1,85 @@
+"""验证推荐流程向对话服务和嵌入服务发送的实际 HTTP 请求。"""
+
+import json
+from unittest.mock import Mock
+
+import httpx
+import pytest
+
+from app import models_api
+from app.assistant import graph
+
+
+@pytest.fixture
+def model_requests(monkeypatch):
+    """记录测试请求，并通过内存传输返回兼容的模型响应。"""
+    monkeypatch.setenv("MODEL_BASE_URL", "https://chat.example/v1")
+    monkeypatch.setenv("MODEL_API_KEY", "test-chat-only")
+    monkeypatch.setenv("CHAT_MODEL", "test-chat")
+    monkeypatch.setenv("EMBED_MODEL", "bge-small-zh-v1.5")
+    monkeypatch.delenv("EMBED_BASE_URL", raising=False)
+    requests = []
+
+    def respond(request):
+        """按请求类型返回结构化对话结果或与输入数目相符的向量。"""
+        requests.append(request)
+        if request.url.path == "/v1/chat/completions":
+            return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+        assert request.url.path == "/v1/embeddings"
+        texts = json.loads(request.content)["input"]
+        return httpx.Response(200, json={"data": [
+            {"index": i, "embedding": [1.0, 0.0]} for i in range(len(texts))
+        ]})
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        monkeypatch.setattr(models_api.httpx, "post", client.post)
+        yield requests
+
+
+def test_separate_embedding_service_keeps_chat_key_private(monkeypatch, model_requests):
+    """启用独立地址时，只有原对话服务能收到对话密钥。"""
+    monkeypatch.setenv("EMBED_BASE_URL", "http://embeddings:8080/v1/")
+    models_api.embed(["独立完成对账"])
+    models_api.model_json([], models_api.structured("answer", {}))
+    embedding, chat = model_requests
+    assert str(embedding.url) == "http://embeddings:8080/v1/embeddings"
+    assert "Authorization" not in embedding.headers
+    assert str(chat.url) == "https://chat.example/v1/chat/completions"
+    assert chat.headers["Authorization"] == "Bearer test-chat-only"
+    assert json.loads(chat.content)["model"] == "test-chat"
+
+
+def test_separate_embedding_service_can_index_without_chat_url(monkeypatch, model_requests):
+    """仅配置独立嵌入地址即可按输入顺序编码多条岗位原文。"""
+    monkeypatch.delenv("MODEL_BASE_URL")
+    monkeypatch.setenv("EMBED_BASE_URL", "http://embeddings:8080/v1")
+    texts = ["财务实习生\n独立完成对账", "材料审计岗\n复核凭证"]
+    assert models_api.embed(texts) == [[1.0, 0.0], [1.0, 0.0]]
+    assert json.loads(model_requests[0].content) == {"model": "bge-small-zh-v1.5", "input": texts}
+
+
+def test_shared_endpoint_keeps_existing_embedding_credentials(monkeypatch, model_requests):
+    """沿用共享接口时保持原有的地址、鉴权和模型名称。"""
+    monkeypatch.setenv("EMBED_MODEL", "legacy-vector")
+    models_api.embed(["岗位职责"])
+    request, = model_requests
+    assert str(request.url) == "https://chat.example/v1/embeddings"
+    assert request.headers["Authorization"] == "Bearer test-chat-only"
+    assert json.loads(request.content) == {"model": "legacy-vector", "input": ["岗位职责"]}
+
+
+@pytest.mark.parametrize(("model", "expected_query"), [
+    ("bge-small-zh-v1.5", "为这个句子生成表示以用于检索相关文章：财务 独立完成对账"),
+    ("BAAI/bge-small-zh-v1.5", "为这个句子生成表示以用于检索相关文章：财务 独立完成对账"),
+    ("legacy-vector", "财务 独立完成对账"),
+])
+def test_retrieval_encodes_query_for_configured_model(monkeypatch, model_requests, model, expected_query):
+    """从推荐入口验证中文模型的查询指令及其他模型的原始输入。"""
+    monkeypatch.setenv("EMBED_MODEL", model)
+    monkeypatch.setattr(graph.search, "search_page", Mock(return_value=[]))
+    graph._retrieve({
+        "db": Mock(), "turn_id": 1, "question": "帮我找岗位",
+        "profile": {"direction": "财务", "experiences": ["独立完成对账"]},
+    })
+    request, = model_requests
+    assert json.loads(request.content) == {"model": model, "input": [expected_query]}

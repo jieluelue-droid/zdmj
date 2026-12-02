@@ -78,7 +78,7 @@ def _retrieve(s):
     at_time = datetime.now(timezone.utc)
     vector = s.get("vector")
     if search.embeddings_enabled():
-        vector = vector or models_api.embed([query])[0]
+        vector = vector or models_api.embed_query(query)
         candidates = search.search_page(s["db"], profile, vector, seen, at_time)
         method = "vector"
     else:
